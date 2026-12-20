@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="pt" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TechPack Studio — Open Source Garment Spec Generator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono for technical specs -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#09090b',
+                            900: '#121215',
+                            850: '#18181c',
+                            800: '#202026',
+                            700: '#2e2e36',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for sleek dark aesthetic */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #09090b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e2e36;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+
+        /* Subtle technical grid background for preview canvas */
+        .tech-grid-bg {
+            background-color: #0e0e11;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        /* Print CSS: Converts the dark-mode preview into a crisp, professional light-mode PDF spec sheet */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
+            }
+            body {
+                background: #ffffff !important;
+                color: #09090b !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            /* Hide UI chrome during print */
+            header,
+            #editor-sidebar,
+            #toast-container,
+            #contribute-modal,
+            .no-print {
+                display: none !important;
+            }
+            #main-layout {
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            #preview-pane {
+                padding: 0 !important;
+                background: #ffffff !important;
+                overflow: visible !important;
+                height: auto !important;
+            }
+            #tech-sheet-card {
+                background: #ffffff !important;
+                color: #09090b !important;
+                border: 2px solid #09090b !important;
+                box-shadow: none !important;
+                border-radius: 4px !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+            }
+            /* Invert text and borders inside the sheet for clean printing */
+            #tech-sheet-card * {
+                color: #09090b !important;
+                border-color: #d4d4d8 !important;
+            }
+            #tech-sheet-card .print-bg-light {
+                background-color: #f4f4f5 !important;
+            }
+            #tech-sheet-card .print-badge {
+                background-color: #09090b !important;
+                color: #ffffff !important;
+            }
+            #tech-sheet-card .print-svg-stroke {
+                stroke: #18181b !important;
+            }
+            #tech-sheet-card .print-svg-dim {
+                stroke: #71717a !important;
+                fill: #52525b !important;
+            }
+            #tech-sheet-card .print-grid-area {
+                background-color: #fafafa !important;
+                background-image: 
+                    linear-gradient(to right, rgba(0, 0, 0, 0.05) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(0, 0, 0, 0.05) 1px, transparent 1px) !important;
+            }
+            .swatch-circle {
+                border: 1px solid #09090b !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-obsidian-950 text-zinc-100 font-sans antialiased selection:bg-zinc-200 selection:text-zinc-950 min-h-screen flex flex-col">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="sticky top-0 z-30 border-b border-obsidian-700/80 bg-obsidian-950/90 backdrop-blur-md">
+        <div class="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Brand & Title -->
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center shrink-0 shadow-sm">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white truncate">TechPack Studio</h1>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        Open Source • MIT License
+                    </span>
+                </div>
+            </div>
+
+            <!-- Action Toolbar -->
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Import JSON (Hidden file input + button) -->
+                <input type="file" id="json-import-input" accept=".json,application/json" class="hidden" aria-label="Import JSON configuration">
+                <button onclick="document.getElementById('json-import-input').click()" title="Importar configuração JSON"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-obsidian-850 hover:bg-obsidian-800 text-zinc-300 hover:text-white border border-obsidian-700 transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    <span class="hidden sm:inline">Importar JSON</span>
+                </button>
+
+                <!-- Download JSON -->
+                <button onclick="downloadJSON()" title="Descarregar template JSON"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-obsidian-850 hover:bg-obsidian-800 text-zinc-300 hover:text-white border border-obsidian-700 transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span class="hidden sm:inline">JSON Config</span>
+                </button>
+
+                <!-- Contribute Modal Button -->
+                <button onclick="toggleContributeModal(true)" title="Como contribuir no GitHub"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-obsidian-850 hover:bg-obsidian-800 text-zinc-300 hover:text-white border border-obsidian-700 transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+                    </svg>
+                    <span class="hidden md:inline">Contribuir</span>
+                </button>
+
+                <!-- Export PDF -->
+                <button onclick="window.print()"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-zinc-100 hover:bg-white text-zinc-950 transition-colors shadow-sm cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    <span>Exportar PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN WORKSPACE ==================== -->
+    <main id="main-layout" class="flex-1 flex flex-col lg:flex-row lg:h-[calc(100vh-4rem)] overflow-hidden">
+
+        <!-- LEFT SIDEBAR: Editor Controls -->
+        <aside id="editor-sidebar" class="w-full lg:w-[400px] xl:w-[440px] border-b lg:border-b-0 lg:border-r border-obsidian-700/80 bg-obsidian-900 overflow-y-auto p-5 space-y-6 shrink-0">
+            
+            <!-- Garment Type Selector Tabs -->
+            <div>
+                <label class="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-2">Silhueta / Molde Técnico</label>
+                <div class="grid grid-cols-3 gap-2 p-1 rounded-xl bg-obsidian-950 border border-obsidian-700/80">
+                    <button type="button" data-garment="hoodie" onclick="selectGarmentType('hoodie')"
+                        class="garment-tab py-2 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer bg-obsidian-800 text-white shadow-sm">
+                        Hoodie
+                    </button>
+                    <button type="button" data-garment="tshirt" onclick="selectGarmentType('tshirt')"
+                        class="garment-tab py-2 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer text-zinc-400 hover:text-zinc-200">
+                        T-Shirt
+                    </button>
+                    <button type="button" data-garment="jacket" onclick="selectGarmentType('jacket')"
+                        class="garment-tab py-2 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer text-zinc-400 hover:text-zinc-200">
+                        Jacket
+                    </button>
+                </div>
+            </div>
+
+            <!-- Section 1: Identificação da Peça -->
+            <div class="space-y-4 border-t border-obsidian-700/60 pt-5">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+                    Informações Gerais
+                </h2>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="input-brand" class="block text-xs text-zinc-400 mb-1">Marca</label>
+                        <input id="input-brand" type="text" value="Barão TDM"
+                            class="w-full px-3 py-2 rounded-lg bg-obsidian-950 border border-obsidian-700 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-400 transition-colors">
+                    </div>
+                    <div>
+                        <label for="input-style-code" class="block text-xs text-zinc-400 mb-1">Código (SKU)</label>
+                        <input id="input-style-code" type="text" value="BTDM-HD-001"
+                            class="w-full px-3 py-2 rounded-lg bg-obsidian-950 border border-obsidian-700 text-sm font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-400 transition-colors">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="input-garment-name" class="block text-xs text-zinc-400 mb-1">Nome da Peça</label>
+                    <input id="input-garment-name" type="text" value="Heavyweight Boxy Hoodie"
+                        class="w-full px-3 py-2 rounded-lg bg-obsidian-950 border border-obsidian-700 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-400 transition-colors">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="input-season" class="block text-xs text-zinc-400 mb-1">Coleção / Temporada</label>
+                        <input id="input-season" type="text" value="FW26 • Drop 01"
+                            class="w-full px-3 py-2 rounded-lg bg-obsidian-950 border border-obsidian-700 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-400 transition-colors">
+                    </div>
+                    <div>
+                        <label for="input-gsm" class="block text-xs text-zinc-400 mb-1">Gramatura (GSM)</label>
+                        <input id="input-gsm" type="text" value="480 GSM"
+                            class="w-full px-3 py-2 rounded-lg bg-obsidian-950 border border-obsidian-700 text-sm font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-400 transition-colors">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="input-fabric" class="block text-xs text-zinc-400 mb-1">Composição do Tecido</label>
+                    <input id="input-fabric" type="text" value="100% Algodão Orgânico • French Terry"
+                        class="w-full px-3 py-2 rounded-lg bg-obsidian-950 border border-obsidian-700 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-400 transition-colors">
+                </div>
+            </div>
+
+            <!-- Section 2: Colorways -->
+            <div class="space-y-3 border-t border-obsidian-700/60 pt-5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+                        Colorways
+                    </h2>
+                    <button type="button" onclick="addColorway()"
+                        class="text-[11px] font-medium text-zinc-300 hover:text-white bg-obsidian-800 hover:bg-obsidian-700 px-2.5 py-1 rounded-md border border-obsidian-700 transition-colors cursor-pointer">
+                        + Adicionar Cor
+                    </button>
+                </div>
+                <div id="colorways-editor" class="space-y-2">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Section 3: Measurements Table Editor -->
+            <div class="space-y-3 border-t border-obsidian-700/60 pt-5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+                        Tabela de Medidas (cm)
+                    </h2>
+                    <span class="text-[10px] font-mono text-zinc-500">S / M / L / XL</span>
+                </div>
+                <div class="overflow-x-auto rounded-lg border border-obsidian-700 bg-obsidian-950">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="border-b border-obsidian-700 text-zinc-400 font-mono text-[10px] uppercase">
+                                <th class="py-2 px-2.5">Ponto</th>
+                                <th class="py-2 px-1 text-center w-12">S</th>
+                                <th class="py-2 px-1 text-center w-12">M</th>
+                                <th class="py-2 px-1 text-center w-12">L</th>
+                                <th class="py-2 px-1 text-center w-12">XL</th>
+                            </tr>
+                        </thead>
+                        <tbody id="measurements-editor" class="divide-y divide-obsidian-800">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Section 4: Stitching & Construction Notes -->
+            <div class="space-y-3 border-t border-obsidian-700/60 pt-5">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+                    Notas de Costura & Construção
+                </h2>
+                <textarea id="input-notes" rows="4"
+                    class="w-full px-3 py-2.5 rounded-lg bg-obsidian-950 border border-obsidian-700 text-xs leading-relaxed text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-400 transition-colors resize-y">- Costura dupla (twin-needle) nos punhos, barra e cavas.
+- Capuz de camada dupla sem cordão (drop shoulder boxy fit).
+- Bolso canguru frontal reforçado com travete (bar-tack).
+- Etiqueta tecida de alta densidade no interior da gola.
+- Lavagem enzimática pré-encolhida (tolerância ±1cm).</textarea>
+            </div>
+
+            <!-- Reset Defaults -->
+            <div class="pt-2 pb-4 border-t border-obsidian-700/60 flex justify-between items-center">
+                <span class="text-[11px] text-zinc-500">Auto-guardado localmente</span>
+                <button type="button" onclick="resetToDefaults()" class="text-[11px] text-zinc-400 hover:text-red-400 underline underline-offset-2 cursor-pointer transition-colors">
+                    Repor valores padrão
+                </button>
+            </div>
+        </aside>
+
+        <!-- RIGHT PANE: Live Spec Sheet Preview -->
+        <section id="preview-pane" class="flex-1 bg-obsidian-950 overflow-y-auto p-4 sm:p-8 flex justify-center items-start">
+            
+            <!-- Printable Technical Specification Card -->
+            <article id="tech-sheet-card" class="w-full max-w-[820px] bg-obsidian-900 border border-obsidian-700 rounded-2xl shadow-2xl overflow-hidden transition-all">
+                
+                <!-- Sheet Header -->
+                <div class="p-6 border-b border-obsidian-700 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2.5 mb-1.5">
+                            <span id="preview-brand" class="text-xs font-mono font-semibold uppercase tracking-[0.18em] text-zinc-300">BARÃO TDM</span>
+                            <span class="text-zinc-600">•</span>
+                            <span id="preview-season" class="text-xs font-mono text-zinc-400">FW26 • Drop 01</span>
+                        </div>
+                        <h2 id="preview-garment-name" class="text-2xl sm:text-3xl font-bold tracking-tight text-white">Heavyweight Boxy Hoodie</h2>
+                        <p id="preview-fabric" class="text-xs text-zinc-400 mt-1.5">100% Algodão Orgânico • French Terry</p>
+                    </div>
+
+                    <div class="flex sm:flex-col items-center sm:items-end gap-2 shrink-0">
+                        <span id="preview-style-code" class="print-badge px-3 py-1 rounded-md bg-zinc-100 text-zinc-950 font-mono text-xs font-semibold tracking-wide">
+                            BTDM-HD-001
+                        </span>
+                        <div class="text-right">
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Peso / Gramatura</span>
+                            <span id="preview-gsm" class="text-sm font-mono font-semibold text-zinc-200">480 GSM</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Technical Flat Diagram Canvas -->
+                <div class="p-6 border-b border-obsidian-700 tech-grid-bg print-grid-area relative">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[10px] font-mono uppercase tracking-widest text-zinc-400">01 / Technical Flat — Vista Frontal</span>
+                        <span id="preview-garment-type-label" class="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded bg-obsidian-800 border border-obsidian-700 text-zinc-300">
+                            HOODIE
+                        </span>
+                    </div>
+                    
+                    <!-- SVG Vector Container -->
+                    <div id="svg-preview-container" class="w-full h-64 sm:h-72 flex items-center justify-center">
+                        <!-- Dynamic SVG rendered by JS -->
+                    </div>
+                </div>
+
+                <!-- Colorways Strip -->
+                <div class="px-6 py-4 border-b border-obsidian-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print-bg-light bg-obsidian-850/60">
+                    <span class="text-[10px] font-mono uppercase tracking-widest text-zinc-400 shrink-0">02 / Colorways</span>
+                    <div id="preview-colorways" class="flex flex-wrap items-center gap-3">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Measurements Table -->
+                <div class="p-6 border-b border-obsidian-700">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[10px] font-mono uppercase tracking-widest text-zinc-400">03 / Tabela de Medidas (cm)</span>
+                        <span class="text-[10px] font-mono text-zinc-500">Tolerância padrão: ±1.0 cm</span>
+                    </div>
+                    <div class="overflow-x-auto rounded-lg border border-obsidian-700">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-obsidian-850 print-bg-light border-b border-obsidian-700 text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                                    <th class="py-2.5 px-4">Ponto de Medida (POM)</th>
+                                    <th class="py-2.5 px-3 text-center">S</th>
+                                    <th class="py-2.5 px-3 text-center">M</th>
+                                    <th class="py-2.5 px-3 text-center">L</th>
+                                    <th class="py-2.5 px-3 text-center">XL</th>
+                                </tr>
+                            </thead>
+                            <tbody id="preview-measurements" class="divide-y divide-obsidian-800 text-xs sm:text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Stitching & Construction Notes -->
+                <div class="p-6">
+                    <span class="block text-[10px] font-mono uppercase tracking-widest text-zinc-400 mb-2.5">04 / Especificações de Costura & Acabamento</span>
+                    <div id="preview-notes" class="text-xs sm:text-sm text-zinc-300 leading-relaxed whitespace-pre-line font-sans bg-obsidian-950/60 print-bg-light border border-obsidian-800 rounded-lg p-4">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Sheet Footer -->
+                <div class="px-6 py-3 border-t border-obsidian-700 bg-obsidian-950/50 print-bg-light flex items-center justify-between text-[10px] font-mono text-zinc-500">
+                    <span>Gerado com TechPack Studio (MIT Open Source)</span>
+                    <span id="preview-date"></span>
+                </div>
+            </article>
+        </section>
+    </main>
+
+    <!-- ==================== CONTRIBUTE ON GITHUB MODAL ==================== -->
+    <div id="contribute-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm no-print">
+        <div class="w-full max-w-lg rounded-2xl bg-obsidian-900 border border-obsidian-700 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-obsidian-700 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+                    </svg>
+                    <h3 class="text-base font-semibold text-white">Contribuir para o TechPack Studio</h3>
+                </div>
+                <button onclick="toggleContributeModal(false)" class="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-obsidian-800 cursor-pointer transition-colors">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-sm text-zinc-300">
+                <p>O <strong>TechPack Studio</strong> é um projeto de código aberto sob a <strong>Licença MIT</strong> criado para ajudar marcas independentes de streetwear e designers de vestuário a padronizar fichas técnicas sem custos.</p>
+                
+                <div class="space-y-2">
+                    <h4 class="text-xs font-mono uppercase tracking-wider text-zinc-400">Como colaborar no GitHub:</h4>
+                    <ol class="list-decimal list-inside space-y-1.5 text-xs text-zinc-300 bg-obsidian-950 p-4 rounded-xl border border-obsidian-700 font-mono">
+                        <li>Faz um <span class="text-emerald-400">Fork</span> do repositório oficial.</li>
+                        <li>Cria uma branch: <span class="text-zinc-100">git checkout -b feat/novo-molde-svg</span></li>
+                        <li>Adiciona novos moldes SVG, traduções ou templates JSON.</li>
+                        <li>Abre um <span class="text-emerald-400">Pull Request</span> detalhando a tua melhoria.</li>
+                    </ol>
+                </div>
+
+                <p class="text-xs text-zinc-400">
+                    Podes partilhar os teus próprios moldes de peças exportando o ficheiro através do botão <strong>JSON Config</strong> no topo da página.
+                </p>
+            </div>
+            <div class="px-6 py-4 bg-obsidian-950 border-t border-obsidian-700 flex justify-end">
+                <button onclick="toggleContributeModal(false)" class="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-100 hover:bg-white text-zinc-950 transition-colors cursor-pointer">
+                    Entendido
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        // Default State
+        const DEFAULT_STATE = {
+            garmentType: 'hoodie',
+            brand: 'Barão TDM',
+            styleCode: 'BTDM-HD-001',
+            garmentName: 'Heavyweight Boxy Hoodie',
+            season: 'FW26 • Drop 01',
+            gsm: '480 GSM',
+            fabric: '100% Algodão Orgânico • French Terry',
+            notes: `- Costura dupla (twin-needle) nos punhos, barra e cavas.\n- Capuz de camada dupla sem cordão (drop shoulder boxy fit).\n- Bolso canguru frontal reforçado com travete (bar-tack).\n- Etiqueta tecida de alta densidade no interior da gola.\n- Lavagem enzimática pré-encolhida (tolerância ±1cm).`,
+            colorways: [
+                { name: 'Washed Black', hex: '#1c1c1e' },
+                { name: 'Bone Cream', hex: '#e5e0d5' },
+                { name: 'Slate Ash', hex: '#52525b' }
+            ],
+            measurements: [
+                { label: 'Largura do Peito (A)', s: '58', m: '61', l: '64', xl: '67' },
+                { label: 'Comprimento Total (B)', s: '67', m: '70', l: '73', xl: '76' },
+                { label: 'Largura de Ombros (C)', s: '54', m: '57', l: '60', xl: '63' },
+                { label: 'Comprimento da Manga (D)', s: '60', m: '62', l: '64', xl: '66' },
+                { label: 'Largura da Barra (E)', s: '50', m: '53', l: '56', xl: '59' }
+            ]
+        };
+
+        let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+        // Technical Flat SVG Outlines
+        const GARMENT_SVGS = {
+            hoodie: `
+                <svg viewBox="0 0 360 280" class="w-full h-full max-w-[380px]" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Main Hoodie Silhouette -->
+                    <g class="print-svg-stroke" stroke="#e4e4e7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Hood -->
+                        <path d="M142 52 C140 20, 220 20, 218 52" />
+                        <path d="M132 62 C136 28, 224 28, 228 62" stroke-dasharray="4 3" opacity="0.6"/>
+                        <!-- Neckline -->
+                        <path d="M142 52 Q180 76 218 52" />
+                        <!-- Shoulders -->
+                        <path d="M142 52 L88 74" />
+                        <path d="M218 52 L272 74" />
+                        <!-- Sleeves -->
+                        <path d="M88 74 L48 188 L76 196 L108 118" />
+                        <path d="M272 74 L312 188 L284 196 L252 118" />
+                        <!-- Cuffs -->
+                        <path d="M48 188 L44 202 L72 210 L76 196" />
+                        <path d="M312 188 L316 202 L288 210 L284 196" />
+                        <!-- Torso Sides -->
+                        <path d="M108 118 L108 232" />
+                        <path d="M252 118 L252 232" />
+                        <!-- Hem Ribbing -->
+                        <rect x="108" y="232" width="144" height="18" rx="2" />
+                        <!-- Kangaroo Pocket -->
+                        <path d="M136 176 L224 176 L232 218 L128 218 Z" stroke-width="1.5" />
+                    </g>
+                    <!-- Dimension Callouts -->
+                    <g class="print-svg-dim" stroke="#71717a" stroke-width="1" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="10">
+                        <!-- Chest Width A -->
+                        <line x1="112" y1="142" x2="248" y2="142" stroke-dasharray="3 3" />
+                        <text x="180" y="137" text-anchor="middle" stroke="none">A</text>
+                        <!-- Length B -->
+                        <line x1="272" y1="54" x2="272" y2="250" stroke-dasharray="3 3" />
+                        <text x="282" y="156" stroke="none">B</text>
+                        <!-- Shoulder C -->
+                        <line x1="88" y1="62" x2="272" y2="62" stroke-dasharray="2 3" opacity="0.6"/>
+                        <text x="180" y="15" text-anchor="middle" stroke="none" opacity="0.8">FRONT VIEW • BOX FIT</text>
+                    </g>
+                </svg>
+            `,
+            tshirt: `
+                <svg viewBox="0 0 360 280" class="w-full h-full max-w-[380px]" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Main Boxy T-Shirt Silhouette -->
+                    <g class="print-svg-stroke" stroke="#e4e4e7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Ribbed Crew Neck -->
+                        <path d="M144 48 Q180 72 216 48" />
+                        <path d="M138 44 Q180 80 222 44" stroke-width="1.5" />
+                        <!-- Shoulders -->
+                        <path d="M138 44 L80 68" />
+                        <path d="M222 44 L280 68" />
+                        <!-- Short Sleeves (Dropped Shoulder) -->
+                        <path d="M80 68 L48 134 L86 148 L108 106" />
+                        <path d="M280 68 L312 134 L274 148 L252 106" />
+                        <!-- Torso -->
+                        <path d="M108 106 L108 244 L252 244 L252 106" />
+                        <!-- Bottom Hem Stitch Line -->
+                        <line x1="108" y1="234" x2="252" y2="234" stroke-dasharray="3 3" stroke-width="1.2" opacity="0.7" />
+                    </g>
+                    <!-- Dimension Callouts -->
+                    <g class="print-svg-dim" stroke="#71717a" stroke-width="1" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="10">
+                        <line x1="112" y1="145" x2="248" y2="145" stroke-dasharray="3 3" />
+                        <text x="180" y="139" text-anchor="middle" stroke="none">A</text>
+                        <line x1="272" y1="46" x2="272" y2="244" stroke-dasharray="3 3" />
+                        <text x="282" y="150" stroke="none">B</text>
+                        <text x="180" y="22" text-anchor="middle" stroke="none" opacity="0.8">FRONT VIEW • OVERSIZED TEE</text>
+                    </g>
+                </svg>
+            `,
+            jacket: `
+                <svg viewBox="0 0 360 280" class="w-full h-full max-w-[380px]" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Main Workwear/Zip Jacket Silhouette -->
+                    <g class="print-svg-stroke" stroke="#e4e4e7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Collar -->
+                        <path d="M142 52 L134 36 L180 48 L226 36 L218 52" />
+                        <!-- Center Zipper Placket -->
+                        <line x1="180" y1="48" x2="180" y2="244" stroke-width="1.8" />
+                        <line x1="176" y1="48" x2="176" y2="244" stroke-dasharray="2 3" stroke-width="1" opacity="0.6" />
+                        <!-- Shoulders -->
+                        <path d="M142 52 L86 72" />
+                        <path d="M218 52 L274 72" />
+                        <!-- Sleeves -->
+                        <path d="M86 72 L46 196 L78 206 L108 118" />
+                        <path d="M274 72 L314 196 L282 206 L252 118" />
+                        <!-- Torso -->
+                        <path d="M108 118 L108 244 L252 244 L252 118" />
+                        <!-- Welt Side Pockets -->
+                        <line x1="124" y1="186" x2="150" y2="216" stroke-width="1.6" />
+                        <line x1="236" y1="186" x2="210" y2="216" stroke-width="1.6" />
+                        <!-- Chest Zip Pocket -->
+                        <line x1="196" y1="116" x2="232" y2="116" stroke-width="1.6" />
+                        <!-- Bottom Hem -->
+                        <line x1="108" y1="228" x2="252" y2="228" stroke-dasharray="3 3" stroke-width="1.2" opacity="0.7" />
+                    </g>
+                    <!-- Dimension Callouts -->
+                    <g class="print-svg-dim" stroke="#71717a" stroke-width="1" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="10">
+                        <line x1="112" y1="148" x2="248" y2="148" stroke-dasharray="3 3" />
+                        <text x="164" y="142" text-anchor="middle" stroke="none">A</text>
+                        <line x1="272" y1="48" x2="272" y2="244" stroke-dasharray="3 3" />
+                        <text x="282" y="150" stroke="none">B</text>
+                        <text x="180" y="20" text-anchor="middle" stroke="none" opacity="0.8">FRONT VIEW • WORK JACKET</text>
+                    </g>
+                </svg>
+            `
+        };
+
+        // Toast Helper (No alert/confirm!)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error'
+                ? 'bg-red-950/95 border-red-700 text-red-100'
+                : 'bg-obsidian-800/95 border-obsidian-600 text-zinc-100';
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0 ${bgClass}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        // Save/Load LocalStorage
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem('techpack_studio_state_v1', JSON.stringify(state));
+            } catch (e) {
+                console.warn('Could not save to localStorage:', e);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem('techpack_studio_state_v1');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        state = { ...DEFAULT_STATE, ...parsed };
+                    }
+                }
+            } catch (e) {
+                console.warn('Could not load from localStorage:', e);
+            }
+        }
+
+        // Sync form inputs from state
+        function syncFormInputs() {
+            document.getElementById('input-brand').value = state.brand;
+            document.getElementById('input-style-code').value = state.styleCode;
+            document.getElementById('input-garment-name').value = state.garmentName;
+            document.getElementById('input-season').value = state.season;
+            document.getElementById('input-gsm').value = state.gsm;
+            document.getElementById('input-fabric').value = state.fabric;
+            document.getElementById('input-notes').value = state.notes;
+
+            // Tabs
+            document.querySelectorAll('.garment-tab').forEach(btn => {
+                const isActive = btn.dataset.garment === state.garmentType;
+                if (isActive) {
+                    btn.classList.add('bg-obsidian-800', 'text-white', 'shadow-sm');
+                    btn.classList.remove('text-zinc-400', 'hover:text-zinc-200');
+                } else {
+                    btn.classList.remove('bg-obsidian-800', 'text-white', 'shadow-sm');
+                    btn.classList.add('text-zinc-400', 'hover:text-zinc-200');
+                }
+            });
+
+            renderColorwaysEditor();
+            renderMeasurementsEditor();
+        }
+
+        // Render Colorways Editor
+        function renderColorwaysEditor() {
+            const container = document.getElementById('colorways-editor');
+            container.innerHTML = '';
+            state.colorways.forEach((cw, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2';
+                row.innerHTML = `
+                    <input type="color" value="${cw.hex}" onchange="updateColorway(${idx}, 'hex', this.value)"
+                        class="w-8 h-8 rounded-md bg-transparent border border-obsidian-700 cursor-pointer shrink-0 p-0.5">
+                    <input type="text" value="${cw.name}" oninput="updateColorway(${idx}, 'name', this.value)"
+                        placeholder="Nome da cor"
+                        class="flex-1 px-2.5 py-1.5 rounded-lg bg-obsidian-950 border border-obsidian-700 text-xs text-white focus:outline-none focus:border-zinc-400">
+                    <button type="button" onclick="removeColorway(${idx})" title="Remover cor"
+                        class="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-obsidian-800 transition-colors cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function updateColorway(idx, field, val) {
+            state.colorways[idx][field] = val;
+            saveToLocalStorage();
+            renderPreview();
+        }
+
+        function addColorway() {
+            state.colorways.push({ name: 'New Shade', hex: '#3f3f46' });
+            renderColorwaysEditor();
+            saveToLocalStorage();
+            renderPreview();
+        }
+
+        function removeColorway(idx) {
+            if (state.colorways.length <= 1) {
+                showToast('Mantém pelo menos 1 colorway na ficha técnica.');
+                return;
+            }
+            state.colorways.splice(idx, 1);
+            renderColorwaysEditor();
+            saveToLocalStorage();
+            renderPreview();
+        }
+
+        // Render Measurements Editor
+        function renderMeasurementsEditor() {
+            const tbody = document.getElementById('measurements-editor');
+            tbody.innerHTML = '';
+            state.measurements.forEach((m, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-1.5 px-2.5 text-zinc-300 font-medium">${m.label}</td>
+                    <td class="p-1"><input type="text" value="${m.s}" oninput="updateMeasurement(${idx}, 's', this.value)" class="w-full text-center py-1 rounded bg-obsidian-900 border border-obsidian-800 text-xs font-mono text-white focus:outline-none focus:border-zinc-500"></td>
+                    <td class="p-1"><input type="text" value="${m.m}" oninput="updateMeasurement(${idx}, 'm', this.value)" class="w-full text-center py-1 rounded bg-obsidian-900 border border-obsidian-800 text-xs font-mono text-white focus:outline-none focus:border-zinc-500"></td>
+                    <td class="p-1"><input type="text" value="${m.l}" oninput="updateMeasurement(${idx}, 'l', this.value)" class="w-full text-center py-1 rounded bg-obsidian-900 border border-obsidian-800 text-xs font-mono text-white focus:outline-none focus:border-zinc-500"></td>
+                    <td class="p-1"><input type="text" value="${m.xl}" oninput="updateMeasurement(${idx}, 'xl', this.value)" class="w-full text-center py-1 rounded bg-obsidian-900 border border-obsidian-800 text-xs font-mono text-white focus:outline-none focus:border-zinc-500"></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateMeasurement(idx, sizeKey, val) {
+            state.measurements[idx][sizeKey] = val;
+            saveToLocalStorage();
+            renderPreview();
+        }
+
+        // Select Garment Type
+        function selectGarmentType(type) {
+            state.garmentType = type;
+            syncFormInputs();
+            saveToLocalStorage();
+            renderPreview();
+        }
+
+        // Render Live Spec Sheet Preview
+        function renderPreview() {
+            document.getElementById('preview-brand').textContent = state.brand || '—';
+            document.getElementById('preview-season').textContent = state.season || '—';
+            document.getElementById('preview-garment-name').textContent = state.garmentName || 'Untitled Garment';
+            document.getElementById('preview-fabric').textContent = state.fabric || '';
+            document.getElementById('preview-style-code').textContent = state.styleCode || 'SKU-000';
+            document.getElementById('preview-gsm').textContent = state.gsm || '—';
+            document.getElementById('preview-garment-type-label').textContent = state.garmentType.toUpperCase();
+            document.getElementById('preview-notes').textContent = state.notes || 'Sem notas adicionais.';
+
+            // SVG
+            document.getElementById('svg-preview-container').innerHTML = GARMENT_SVGS[state.garmentType] || GARMENT_SVGS.hoodie;
+
+            // Colorways
+            const cwContainer = document.getElementById('preview-colorways');
+            cwContainer.innerHTML = '';
+            state.colorways.forEach(cw => {
+                const badge = document.createElement('div');
+                badge.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-obsidian-950 border border-obsidian-700 text-xs';
+                badge.innerHTML = `
+                    <span class="swatch-circle w-3.5 h-3.5 rounded-full border border-white/20 shrink-0" style="background-color: ${cw.hex};"></span>
+                    <span class="text-zinc-200 font-medium">${cw.name}</span>
+                    <span class="font-mono text-[10px] text-zinc-500 uppercase">${cw.hex}</span>
+                `;
+                cwContainer.appendChild(badge);
+            });
+
+            // Measurements
+            const mBody = document.getElementById('preview-measurements');
+            mBody.innerHTML = '';
+            state.measurements.forEach(m => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2.5 px-4 text-zinc-200 font-medium">${m.label}</td>
+                    <td class="py-2.5 px-3 text-center font-mono text-zinc-300">${m.s}</td>
+                    <td class="py-2.5 px-3 text-center font-mono text-zinc-300">${m.m}</td>
+                    <td class="py-2.5 px-3 text-center font-mono text-zinc-300">${m.l}</td>
+                    <td class="py-2.5 px-3 text-center font-mono text-zinc-300">${m.xl}</td>
+                `;
+                mBody.appendChild(tr);
+            });
+
+            // Date stamp
+            const now = new Date();
+            document.getElementById('preview-date').textContent = `Rev. ${now.toLocaleDateString('pt-PT')}`;
+        }
+
+        // Export JSON Config
+        function downloadJSON() {
+            const filename = `${(state.styleCode || 'techpack').toLowerCase().replace(/[^a-z0-9-_]/g, '-')}.json`;
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast(`Configuração exportada: ${filename}`);
+        }
+
+        // Import JSON Config
+        document.getElementById('json-import-input').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const parsed = JSON.parse(event.target.result);
+                    if (!parsed || typeof parsed !== 'object') {
+                        throw new Error('Formato inválido');
+                    }
+                    state = { ...DEFAULT_STATE, ...parsed };
+                    syncFormInputs();
+                    saveToLocalStorage();
+                    renderPreview();
+                    showToast('Template JSON importado com sucesso!');
+                } catch (err) {
+                    showToast('Erro ao ler ficheiro JSON. Verifica o formato.', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        // Reset defaults
+        function resetToDefaults() {
+            state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            syncFormInputs();
+            saveToLocalStorage();
+            renderPreview();
+            showToast('Valores padrão restaurados.');
+        }
+
+        // Modal Toggle
+        function toggleContributeModal(show) {
+            const modal = document.getElementById('contribute-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        // Bind Input Listeners
+        function bindInputs() {
+            const mapping = {
+                'input-brand': 'brand',
+                'input-style-code': 'styleCode',
+                'input-garment-name': 'garmentName',
+                'input-season': 'season',
+                'input-gsm': 'gsm',
+                'input-fabric': 'fabric',
+                'input-notes': 'notes'
+            };
+            Object.entries(mapping).forEach(([id, key]) => {
+                const el = document.getElementById(id);
+                el.addEventListener('input', () => {
+                    state[key] = el.value;
+                    saveToLocalStorage();
+                    renderPreview();
+                });
+            });
+        }
+
+        // Initialize App
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromLocalStorage();
+            syncFormInputs();
+            bindInputs();
+            renderPreview();
+        });
+    </script>
+</body>
+</html>
